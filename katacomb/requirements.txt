@@ -6,9 +6,11 @@ astropy
 attrs
 cerberus==1.3.8
 dask
+dill==0.4.1            # via lmfit
 docopt==0.6.2          # for MeerKAT-continuum-validation
 healpy==1.19.0         # for MeerKAT-continuum-validation
-jinja2                 # for MeerKAT-continuum-validation
+Jinja2                 # for MeerKAT-continuum-validation
+joblib==1.6.0          # via scikit-learn
 lmfit==1.3.4           # for MeerKAT-continuum-validation
 matplotlib             # for MeerKAT-continuum-validation
 mpld3==0.5.12          # for MeerKAT-continuum-validation
@@ -19,7 +21,10 @@ pretty-py3==0.2.4.post1
 pytest
 pytz                   # for MeerKAT-continuum-validation
 pyyaml
+scikit-learn==1.7.2    # via AegeanTools
 scipy
+threadpoolctl==3.8.0   # via scikit-learn
+tqdm==4.70.1           # via AegeanTools
 seaborn==0.13.2        # for MeerKAT-continuum-validation
 uncertainties==3.2.3   # for MeerKAT-continuum-validation
 
