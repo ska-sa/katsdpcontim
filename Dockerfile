@@ -1,6 +1,6 @@
 ARG KATSDPDOCKERBASE_REGISTRY=harbor.sdp.kat.ac.za/dpp
 
-FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-gpu-build AS build
+FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-gpu-build:install_pinned_ng AS build
 
 # Switch to root for package install
 USER root
@@ -95,46 +95,32 @@ RUN cd ObitSystem/Obit && \
 # Add python package requirements
 COPY --chown=kat:kat katacomb/requirements.txt /tmp/requirements.txt
 
-# Activate the base virtualenv (ve3) inherited from the base image.
-# uv is available via PATH_PYTHON3 which includes ~/.local/bin from base image.
-#ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
-ENV PATH="/home/kat/.local/bin:$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
+# Install required python packages
+ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
+RUN install_pinned.py -r /tmp/requirements.txt
 
-# Compile and install required python packages into ve3
-RUN uv pip compile /tmp/requirements.txt \
-    -o /tmp/install/requirements.lock && \
-    uv pip install --no-deps -r /tmp/install/requirements.lock && \
-    uv pip check
-
-# Install validation package — pin to uvpipjammy branch which fixes
-# pandas 2.0 incompatibility (Series[:, None] removed, breaking matplotlib)
+# Install validation package
 ENV VALIDATION_REPO=https://github.com/ska-sa/MeerKAT-continuum-validation.git
 ENV VALIDATION_BASE_PATH=/home/kat/valid
 
-
+# Retrieve validation package — pin to uvpipjammy branch which fixes
+# pandas 2.0 incompatibility (Series[:, None] removed, breaking matplotlib)
 RUN mkdir -p $VALIDATION_BASE_PATH && \
     git clone --branch uvpipjammy $VALIDATION_REPO ${VALIDATION_BASE_PATH}
 
 # Install katacomb
 COPY --chown=kat:kat . $KATHOME/src/katsdpcontim
 WORKDIR $KATHOME/src/katsdpcontim/katacomb
-
-# Legacy Python compatibility layer for Obit + katacomb
-# Must be pinned to avoid setuptools>=81 breaking pkg_resources
-RUN uv pip install --python /home/kat/ve3/bin/python \
-    setuptools==80.9.0 wheel katversion
-
 # Workaround to get katversion working for katacomb:
 # create a '___version___' file and put it in the katacomb install dir
-RUN cd $KATHOME/src/katsdpcontim/katacomb && \
-    uv pip install katversion && \
-    python -c 'import katversion; print(katversion.get_version())' > ___version___ && \
-    uv pip install --no-deps . && \
+RUN uv pip install katversion && \
+    python -c 'import katversion; print(katversion.get_version())' > ___version___
+RUN uv pip install --no-deps . && \
     uv pip check
 
 #######################################################################
 
-FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-gpu-runtime
+FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-gpu-runtime:install_pinned_ng
 LABEL maintainer="sdpdev+katsdpcontim@ska.ac.za"
 
 # Switch to root for package install
