@@ -1,8 +1,15 @@
-# flake8: noqa F401
-from pkg_resources import resource_filename
+try:
+    from importlib.resources import files
 
-parameter_dir = resource_filename(__name__, 'conf/parameters')
-fits_dir = resource_filename(__name__, 'conf/FITS')
+    _package_root = files(__name__)
+    parameter_dir = str(_package_root.joinpath('conf', 'parameters'))
+    fits_dir = str(_package_root.joinpath('conf', 'FITS'))
+
+except ImportError:
+    from pkg_resources import resource_filename
+
+    parameter_dir = resource_filename(__name__, 'conf/parameters')
+    fits_dir = resource_filename(__name__, 'conf/FITS')
 
 from .obit_context import (obit_context,
                            obit_err,
