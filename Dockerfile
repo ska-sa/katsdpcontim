@@ -96,24 +96,25 @@ RUN cd ObitSystem/Obit && \
 COPY --chown=kat:kat katacomb/requirements.txt /tmp/requirements.txt
 
 # Activate the base virtualenv (ve3) inherited from the base image.
-# uv is available via PATH_PYTHON3 which includes ~/.local/bin from base image.
-#ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
-ENV PATH="/home/kat/.local/bin:$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
+ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
 
 # Compile and install required python packages into ve3
-RUN uv pip compile /tmp/requirements.txt \
-    -o /tmp/install/requirements.lock && \
-    uv pip install --no-deps -r /tmp/install/requirements.lock && \
+RUN uv pip install --no-deps -r /tmp/requirements.txt && \
     uv pip check
 
-# Install validation package — pin to uvpipjammy branch which fixes
-# pandas 2.0 incompatibility (Series[:, None] removed, breaking matplotlib)
+# Patch AegeanTools for compatibility with newer astropy/lmfit/scipy.
+# Fixed in AegeanTools>=2.3.4 but that requires numpy>=2.0i which
+# conflicts with the base image numpy<2.0 constraint (pycuda==2024.1).
+COPY --chown=kat:kat katacomb/patch_aegean.py /tmp/patch_aegean.py
+RUN python3 /tmp/patch_aegean.py && rm /tmp/patch_aegean.py
+
+# TODO remove the the branch name once merged to master
 ENV VALIDATION_REPO=https://github.com/ska-sa/MeerKAT-continuum-validation.git
 ENV VALIDATION_BASE_PATH=/home/kat/valid
 
 
 RUN mkdir -p $VALIDATION_BASE_PATH && \
-    git clone --branch uvpipjammy $VALIDATION_REPO ${VALIDATION_BASE_PATH}
+    git clone --branch uvpipjammy $VALIDATION_REPO ${VALIDATION_BASE_PATH} 
 
 # Install katacomb
 COPY --chown=kat:kat . $KATHOME/src/katsdpcontim
@@ -121,8 +122,8 @@ WORKDIR $KATHOME/src/katsdpcontim/katacomb
 
 # Legacy Python compatibility layer for Obit + katacomb
 # Must be pinned to avoid setuptools>=81 breaking pkg_resources
-RUN uv pip install --python /home/kat/ve3/bin/python \
-    setuptools==80.9.0 wheel katversion
+#RUN uv pip install --python /home/kat/ve3/bin/python \
+#    setuptools==80.9.0 wheel katversion
 
 # Workaround to get katversion working for katacomb:
 # create a '___version___' file and put it in the katacomb install dir
@@ -172,8 +173,7 @@ USER kat
 COPY --from=build --chown=kat:kat /home/kat/ve3 /home/kat/ve3
 
 # Activate the virtualenv and make uv available
-#ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
-ENV PATH="/home/kat/.local/bin:$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
+ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
 
 # Install validation package from build stage
 COPY --from=build --chown=kat:kat /home/kat/valid /home/kat/valid
