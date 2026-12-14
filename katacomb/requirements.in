@@ -1,0 +1,32 @@
+-r https://raw.githubusercontent.com/ska-sa/katsdpdockerbase/uvpipjammy/docker-base-build/base-requirements.txt
+
+AegeanTools    # for MeerKAT-continuum-validation
+asteval      # for MeerKAT-continuum-validation
+astropy
+attrs
+cerberus 
+dask
+docopt         # for MeerKAT-continuum-validation
+healpy        # healpy>=1.17.3 required: older versions use scipy.integrate.trapz
+                       # which was removed in scipy 1.14. Fixed in healpy 1.17.3.
+Jinja2                 # for MeerKAT-continuum-validation
+lmfit        # for MeerKAT-continuum-validation
+matplotlib             # for MeerKAT-continuum-validation
+mpld3         # for MeerKAT-continuum-validation
+numba
+numpy
+pandas                # for MeerKAT-continuum-validation
+pretty-py3 
+pytest
+pytz                   # for MeerKAT-continuum-validation
+pyyaml
+scipy
+seaborn       # for MeerKAT-continuum-validation
+uncertainties  # for MeerKAT-continuum-validation
+katsdpmodels
+katbeam @ git+https://github.com/ska-sa/katbeam  # for katsdpimageutils
+katdal[s3credentials] @ git+https://github.com/ska-sa/katdal
+katpoint @ git+https://github.com/ska-sa/katpoint
+katsdpimageutils @ git+https://github.com/ska-sa/katsdpimageutils
+katsdpservices @ git+https://github.com/ska-sa/katsdpservices
+katsdptelstate @ git+https://github.com/ska-sa/katsdptelstate
