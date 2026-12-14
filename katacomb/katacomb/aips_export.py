@@ -226,6 +226,30 @@ def export_images(clean_files, target_indices, disk, kat_adapter):
     return metadata
 
 
+def export_1gc_images(image_files, target_indices, disk, kat_adapter):
+    """Write the pre-selfcal CLEAN images to FITS files."""
+    targets = kat_adapter.katdal.catalogue.targets
+    cfg = kc.get_config()
+    out_dir = cfg['fitsdirs'][disk - 1][1]
+    cb_id = cfg['cb_id']
+    used_names = []
+    for image_file, ti in zip(image_files, target_indices):
+        try:
+            with img_factory(aips_path=image_file, mode='r') as image:
+                ap = image.aips_path
+                tn = normalise_target_name(targets[ti].name, used_names)
+                used_names.append(tn)
+                out_strings = [cb_id, ap.label, tn, '1GC']
+                out_filebase = OFILE_SEPARATOR.join(filter(None, out_strings))
+                log.info('Write 1GC FITS image output: %s', out_filebase + FITS_EXT)
+                image.writefits(disk, out_filebase + FITS_EXT)
+                _update_fits_header(pjoin(out_dir, out_filebase + FITS_EXT),
+                                    image, kat_adapter)
+        except Exception as e:
+            log.warning("Export of 1GC FITS image from %s failed.\n%s",
+                        image_file, str(e))
+
+
 def export_calibration_solutions(uv_files, kat_adapter, mfimage_params, telstate):
     """
     Exports calibration solutions from each file

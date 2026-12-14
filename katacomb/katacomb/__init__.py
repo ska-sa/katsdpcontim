@@ -46,7 +46,8 @@ from .uv_export import (uv_export,
 
 from .aips_export import (export_calibration_solutions,
                           export_clean_components,
-                          export_images)
+                          export_images,
+                          export_1gc_images)
 
 from .continuum_pipeline import pipeline_factory
 
