@@ -17,7 +17,8 @@ from katacomb import (KatdalAdapter, obit_context, AIPSPath,
                       uv_history_selection,
                       export_calibration_solutions,
                       export_clean_components,
-                      export_images)
+                      export_images,
+                      export_1gc_images)
 from katacomb.aips_path import next_seq_nr, path_exists
 from katacomb.util import (fractional_bandwidth,
                            log_obit_err)
@@ -27,7 +28,10 @@ log = logging.getLogger('katacomb')
 
 # Standard MFImage output classes for UV and CLEAN images
 UV_CLASS = "MFImag"
+UV_1GC_CLASS = "IGCUV"
 IMG_CLASS = "IClean"
+# MFImage replaces the first character of outClass with the Stokes code.
+IMG_1GC_CLASS = "IGC"
 
 # Dictionary of Pipeline Builders that `pipeline_factory`
 # can use to create Pipelines. Use `register_builder` to populate
@@ -184,7 +188,8 @@ class PipelineImplementation(Pipeline):
 
         return blavg_path
 
-    def _run_mfimage(self, uv_path, uv_sources):
+    def _run_mfimage(self, uv_path, uv_sources, img_class=IMG_CLASS,
+                     mfimage_params=None, uv_class=UV_CLASS):
         """
         Run the MFImage task
         """
@@ -194,10 +199,10 @@ class PipelineImplementation(Pipeline):
 
         # Run MFImage task on merged file,
         out_kwargs = uv_path.task_output_kwargs(name='',
-                                                aclass=IMG_CLASS,
+                                                aclass=img_class,
                                                 seq=0)
         out2_kwargs = uv_path.task_output2_kwargs(name='',
-                                                  aclass=UV_CLASS,
+                                                  aclass=uv_class,
                                                   seq=0)
 
         mfimage_kwargs = {}
@@ -215,7 +220,8 @@ class PipelineImplementation(Pipeline):
         })
 
         # Finally, override with default parameters
-        mfimage_kwargs.update(self.mfimage_params)
+        mfimage_kwargs.update(self.mfimage_params if mfimage_params is None
+                              else mfimage_params)
 
         log.info("MFImage arguments %s", pretty(mfimage_kwargs))
 
@@ -223,6 +229,23 @@ class PipelineImplementation(Pipeline):
         # Send stdout from the task to the log
         with log_obit_err(log):
             mfimage.go()
+
+    def _run_1gc_mfimage(self, uv_path, uv_sources, target_indices):
+        """Run MFImage without self-calibration and export its initial CLEAN."""
+        params = self.mfimage_params.copy()
+        params.update({'maxPSCLoop': 0, 'maxASCLoop': 0})
+        self._run_mfimage(uv_path, uv_sources, IMG_1GC_CLASS, params,
+                          UV_1GC_CLASS)
+
+        label = kc.get_config()['output_id']
+        image_files = [AIPSPath(name=s, disk=self.disk, label=label,
+                                aclass=IMG_1GC_CLASS, atype="MA")
+                       for s in uv_sources]
+        seq = max(next_seq_nr(path) for path in image_files) - 1
+        image_files = [path.copy(seq=seq) for path in image_files]
+        export_1gc_images(image_files, target_indices, self.odisk, self.ka)
+        if not hasattr(self, 'clobber') or 'clean' in self.clobber:
+            self.cleanup_img_files.extend(image_files)
 
     def _get_wavg_img(self, image_files):
         """
@@ -873,6 +896,7 @@ class OnlinePipeline(KatdalPipelineImplementation):
         if merge_nvis < 1:
             return {}
         else:
+            self._run_1gc_mfimage(merge_path, uv_sources, target_indices)
             self._run_mfimage(merge_path, uv_sources)
             self.cleanup_uv_files += uv_files
             self.cleanup_img_files += clean_files
@@ -1014,6 +1038,7 @@ class KatdalOfflinePipeline(KatdalPipelineImplementation):
         if merge_nvis < 1:
             return {}
         else:
+            self._run_1gc_mfimage(merge_path, uv_sources, target_indices)
             self._run_mfimage(merge_path, uv_sources)
 
             self._get_wavg_img(clean_files)
